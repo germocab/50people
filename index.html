@@ -72,9 +72,15 @@ header .r b{color:var(--tx);font-weight:700}
 .day-acts button:disabled{opacity:.35}
 .dotrow{display:flex;justify-content:center;height:calc(var(--u)*10);flex:none;align-items:center}
 footer{flex:none;height:calc(var(--u)*18)}
-.nav{position:fixed;z-index:5;left:0;right:0;margin:auto;width:calc(var(--u)*62);bottom:calc(var(--u)*7 + env(safe-area-inset-bottom,0px));height:calc(var(--u)*14);display:flex;align-items:center;justify-content:space-between;padding:calc(var(--u)*2);background:var(--card);border-radius:99px;box-shadow:0 3px 16px #00000021}
-.nav button{position:relative;height:100%;padding:0 calc(var(--u)*2.6);font-size:calc(var(--u)*4.7);font-weight:500;border-radius:99px;white-space:nowrap;z-index:1}
-.nav .on{color:#fff}.nav i{position:absolute;top:calc(var(--u)*2);bottom:calc(var(--u)*2);border-radius:99px;background:#636366}
+.nav{position:fixed;z-index:5;left:0;right:0;margin:auto;width:calc(var(--u)*64);height:calc(var(--u)*15);bottom:calc(var(--u)*6 + env(safe-area-inset-bottom,0px));touch-action:none}
+.nav span{position:absolute;top:0;bottom:0;background:var(--card);border-radius:99px;box-shadow:0 3px 16px #00000021}
+.nav span.c{left:0;width:calc(var(--u)*15)}.nav span.p{left:calc(var(--u)*20);right:0}
+.nav button{position:absolute;z-index:1;top:calc(var(--u)*2);height:calc(var(--u)*11);width:calc(var(--u)*20);display:grid;place-items:center;font-size:calc(var(--u)*4.8);font-weight:500;border-radius:99px;-webkit-touch-callout:none}
+.nav button[data-x="cal"]{left:0;top:0;width:calc(var(--u)*15);height:calc(var(--u)*15);font-size:calc(var(--u)*6.2)}
+.nav button[data-x="months"]{left:calc(var(--u)*22)}.nav button[data-x="year"]{left:calc(var(--u)*42)}
+.nav .on{color:#fff}
+.nav i{position:absolute;border-radius:99px;background:#636366;transition:scale .25s cubic-bezier(.3,1.6,.5,1)}
+.nav.drag i{scale:1.12 1.18}
 .list:not(.day){padding-bottom:calc(var(--u)*17)}
 .list:not(.day) .it{min-height:calc(var(--u)*17)}
 .it .ring{width:calc(var(--u)*11);height:calc(var(--u)*11);touch-action:auto}
@@ -117,7 +123,7 @@ const sum=pre=>E.filter(e=>e.d.startsWith(pre)).reduce((a,e)=>a+e.h,0);
 const sy=(y,m)=>m>=8?y+1:y;
 const months=Y=>Array.from({length:12},(_,i)=>{const m=(i+8)%12;return{y:i<4?Y-1:Y,m}});
 const hrs=n=>n+(Math.abs(n)==1?' hora':' horas');
-const cols=f=>f<.3?['#d30d06','#f08a12']:f<.5?['#e8cc00','#8fdc12']:f<1?['#3cb521','#7d8c14']:['#12c4a8','#2463e8'];
+const cols=f=>f<.3?['#d30d06','#f08a12']:f<.5?['#e8cc00','#8fdc12']:f<1?['#52dc3c','#0fb85a']:['#12c4a8','#2463e8'];
 const P={
 code:'M8.500 5.500 10 7l-5 5 5 5-1.500 1.500L2 12Zm7 0L22 12l-6.500 6.500L14 17l5-5-5-5Z',
 more:'M12 3a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400Zm0 6.800a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400Zm0 6.800a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400Z',
@@ -148,7 +154,7 @@ function ring(val,goal,handle,small){
 }
 const head=(l,title,goal,r='')=>`<header><div>${l}</div><div><h1>${title}</h1><p>${I('clock')}<span>Meta de <b>${goal} horas</b></span></p></div><div>${r}</div></header>`;
 const btn=(a,t,label,cls='')=>`<button class="r ${cls}" data-a="${a}" aria-label="${label}">${t}</button>`;
-const nav=v=>`<nav class="nav"><i></i>${[['cal','Este mes'],['months','Meses'],['year','Año']].map(([k,t])=>`<button data-a="tab" data-x="${k}" class="${k==v?'on':''}" ${k==v?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
+const nav=v=>`<nav class="nav"><span class="c"></span><span class="p"></span><i></i>${[['cal',I('cal')],['months','Meses'],['year','Año']].map(([k,t])=>`<button data-a="tab" data-x="${k}" class="${k==v?'on':''}" ${k=='cal'?'aria-label="Este mes"':''} ${k==v?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
 function draw(){
  const {y,m,v,delta}=S,key=mk(y,m),total=sum(key),cur=mk(now.getFullYear(),now.getMonth()),fut=key>cur;
  let h='';
@@ -314,10 +320,9 @@ function render(){
  wasEdit=editing;
  const pill=app.querySelector('.nav i');
  if(pill){
-  const b=app.querySelector('.nav .on');pill.style.left=b.offsetLeft+'px';pill.style.width=b.offsetWidth+'px';
+  place(pill,box(app.querySelector('.nav .on')));
   if(changed&&!calm.matches){
-   const r=pill.getBoundingClientRect();
-   if(oldTab)pill.animate([{transform:`translateX(${oldTab.x-r.x}px)`,width:oldTab.width+'px'},{transform:'none',width:r.width+'px'}],{duration:380,easing:ease});
+   if(oldTab)glide(pill,oldTab);
    else app.querySelector('.nav').animate([{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],{duration:380,easing:ease});
   }
  }
@@ -373,6 +378,33 @@ function goBack(){
  if(c&&c.n>=steps){if(c.o)reset();history.go(-steps)}
  else{reset();S.v='cal';render()}
 }
+const box=b=>({left:b.offsetLeft,top:b.offsetTop,width:b.offsetWidth,height:b.offsetHeight});
+const place=(el,r)=>{for(const k in r)el.style[k]=r[k]+'px'};
+function glide(pill,from){
+ const to=box(pill),n=pill.parentNode.getBoundingClientRect(),px=r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v+'px']));
+ pill.animate([px({left:from.x-n.x,top:from.y-n.y,width:from.width,height:from.height}),px(to)],{duration:450,easing:'cubic-bezier(.3,1.35,.5,1)'});
+}
+let nd=null;
+const tabs=()=>[...app.querySelectorAll('.nav button')];
+const nearest=x=>{const c=tabs().map(b=>{const r=b.getBoundingClientRect();return Math.abs(x-r.x-r.width/2)});return c.indexOf(Math.min(...c))};
+function navMove(ev){
+ if(!nd.on){if(Math.abs(ev.clientX-nd.x)<6)return;nd.on=true;app.setPointerCapture(ev.pointerId);app.querySelector('.nav').classList.add('drag')}
+ const nav=app.querySelector('.nav'),pill=nav.querySelector('i'),all=tabs(),R=all.map(box),C=R.map(r=>r.left+r.width/2);
+ const x=ev.clientX-nav.getBoundingClientRect().x,cx=Math.min(C[2],Math.max(C[0],x)),k=cx<C[1]?0:1,t=(cx-C[k])/(C[k+1]-C[k]);
+ const mix=p=>R[k][p]+(R[k+1][p]-R[k][p])*t,w=mix('width');
+ place(pill,{left:cx-w/2+(x-cx)*.12,top:mix('top'),width:w,height:mix('height')});
+ const on=nearest(ev.clientX);
+ if(on!=nd.i){if(nd.i!==undefined)navigator.vibrate?.(8);nd.i=on;all.forEach((b,i)=>b.classList.toggle('on',i==on))}
+}
+function navEnd(ev,cancel){
+ const d=nd;nd=null;if(!d.on)return;
+ const nav=app.querySelector('.nav'),pill=nav.querySelector('i'),all=tabs();
+ const target=all[cancel?all.findIndex(b=>b.hasAttribute('aria-current')):nearest(ev.clientX)];
+ nav.classList.remove('drag');swiped=false;
+ if(!cancel&&(target.dataset.x!=S.v||S.v=='cal'))target.click();
+ else{const from=pill.getBoundingClientRect();all.forEach(b=>b.classList.toggle('on',b==target));place(pill,box(target));glide(pill,from)}
+ swiped=true;
+}
 let drag=false,start=null;
 function move(ev){
  const svg=app.querySelector('main .ring'),r=svg.getBoundingClientRect();
@@ -385,16 +417,18 @@ function move(ev){
 let hold,wasEdit=false;
 app.oninput=ev=>{if(ev.target.matches('.name')){E[S.sel[0]].n=ev.target.value;save()}};
 app.onkeydown=ev=>{if(ev.key=='Enter'&&ev.target.matches('.name')){S.edit=false;S.sel=[];render()}};
-app.oncontextmenu=ev=>{if(ev.target.closest('.day .it'))ev.preventDefault()};
+app.oncontextmenu=ev=>{if(ev.target.closest('.day .it,.nav'))ev.preventDefault()};
 const unhold=()=>clearTimeout(hold);
 app.onpointerdown=ev=>{
  unhold();
+ if(ev.target.closest('.nav')){nd={x:ev.clientX};start=null;swiped=false;return}
  const card=ev.target.closest('.day [data-a="sel"]');
  if(card)hold=setTimeout(()=>{swiped=true;S.sel=[+card.dataset.x];S.named=true;S.edit=S.del=false;navigator.vibrate?.(30);render()},450);
  if(S.delta!==null&&ev.target.closest('main .ring')){drag=true;app.setPointerCapture(ev.pointerId);move(ev)}
  else{start=[ev.clientX,ev.clientY];swiped=false}
 };
 app.onpointermove=ev=>{
+ if(nd)return navMove(ev);
  if(start&&Math.hypot(ev.clientX-start[0],ev.clientY-start[1])>10)unhold();
  if(drag)return move(ev);
  if(!start||(S.v!='graph'&&S.v!='cal'))return;
@@ -403,13 +437,14 @@ app.onpointermove=ev=>{
 };
 app.onpointerup=ev=>{
  unhold();
+ if(nd)return navEnd(ev);
  if(drag){drag=false;return}
  if(!start||(S.v!='graph'&&S.v!='cal'))return;
  app.querySelector('main').style.transform='';
  const dx=ev.clientX-start[0],dy=ev.clientY-start[1];start=null;
  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)){const to=dx<0?'cal':'graph';if(to!=S.v){S.v=to;S.delta=null;S.menu=false;render()}}
 };
-app.onpointercancel=()=>{unhold();drag=false;start=null};
+app.onpointercancel=ev=>{unhold();if(nd)return navEnd(ev,true);drag=false;start=null};
 render();
 document.fonts?.ready.then(render);
 </script>
